@@ -171,6 +171,18 @@ const StudentConductSchema = z.object({
     promotedTo: z.string().optional(),
 })
 
+// FEES
+const AcademicFeesRecordSchema = z.object({
+    id: z.string().optional(),
+    studentId: z.string(),
+    fullname: z.string(),
+    className: z.string(),
+    academicYear: z.string(),
+    academicTerm: z.string(),
+    amount: z.number(),
+    description: z.string().optional()
+})
+
 export type ClassRoomSchemaT = z.infer<typeof ClassRoomSchema>
 export type UserSchemaT = z.infer<typeof UserSchema>
 export type StaffT = z.infer<typeof StaffInfoSchema>
@@ -187,3 +199,4 @@ export type MinimalStudentInfoSchemaT = z.infer<typeof MinimalStudentInfoSchema>
 export type StudentConductSchemaT = z.infer<typeof StudentConductSchema>
 export type NonTeachingStaffSchemaT = z.infer<typeof NonTeachingStaffSchema>
 export type NonTeachingStaffStatSchemaT = z.infer<typeof NonTeachingStaffStatsSchema>
+export type AcademicFeesRecordSchemaT = z.infer<typeof AcademicFeesRecordSchema>

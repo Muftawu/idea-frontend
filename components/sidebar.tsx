@@ -15,8 +15,8 @@ import {
     UserRoundPlusIcon,
     Clipboard,
     UsersRound,
-    ShieldPlus
-
+    ShieldPlus,
+    ArrowLeftRight
 } from "lucide-react"
 import Image from "next/image"
 import ideaLogo from "../public/images/idea.jpg"
@@ -38,7 +38,8 @@ const items: Item[] = [
     { href: "/students", label: "Students", icon: UserRoundPlusIcon },
     { href: "/subjects", label: "Subjects", icon: BookOpen },
     { href: "/admin-academic-records", label: "Academic Records", icon: Clipboard },
-    { href: "/promotions", label: "Promotions", icon: ShieldPlus},
+    { href: "/promotions", label: "Promotions", icon: ShieldPlus },
+    { href: "/fees-records", label: "Fees Records", icon: ArrowLeftRight },
     { href: "/settings", label: "Settings", icon: SettingsIcon },
     { href: "/profile", label: "Profile", icon: UserRound },
 ]
