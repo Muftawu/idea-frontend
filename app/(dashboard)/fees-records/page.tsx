@@ -1,8 +1,28 @@
 "use client"
-import { PlusCircle, EyeIcon, Edit, BookText, TrashIcon } from "lucide-react"
+import {
+    PlusCircle,
+    EyeIcon,
+    Edit,
+    BookText,
+    TrashIcon,
+    SearchIcon
+} from "lucide-react"
 import { useEffect, useRef, useState } from "react"
-import { AcademicFeesRecordSchemaT, ClassSubjectGroupT, StudentSchemaT, SubjectStatsSchemaT } from "@/lib/schemas"
-import { Input, Select, SelectItem, Button, Alert } from "@heroui/react";
+import {
+    AcademicFeesRecordSchemaT,
+    ClassRoomSchemaT,
+    ClassSubjectGroupT,
+    StudentSchemaT,
+    SubjectStatsSchemaT
+} from "@/lib/schemas"
+import {
+    Input,
+    Select,
+    SelectItem,
+    Button,
+    Alert,
+    NumberInput
+} from "@heroui/react";
 import {
     Modal,
     ModalContent,
@@ -26,6 +46,12 @@ import { useRouter } from "next/navigation"
 import { Spinner } from "@heroui/react"
 import { Card, CardHeader, CardBody, CardFooter, Divider } from "@heroui/react";
 import { FeesRecordStatistics } from "@/components/dashboard/fees-record-stats";
+import { useSchoolContext } from "@/context/schoolContext";
+
+type multiSelectFormFieldProp = {
+    key?: string,
+    label?: string
+}
 
 export default function FeesRecord() {
 
@@ -33,8 +59,18 @@ export default function FeesRecord() {
     const [loading, setLoading] = useState<boolean>(false)
     const [modalAction, setModalAction] = useState<"view" | "add" | "delete" | "update">("view")
 
-    // new transition
+    // school context
+    const schoolSettings = useSchoolContext()
+
+    // student actions transition
     const [allStudents, setAllStudents] = useState<StudentSchemaT[]>([])
+    const [filteredStudents, setFilteredStudents] = useState<StudentSchemaT[]>([])
+    const [selectedStudent, setSelectedStudent] = useState<string>("")
+
+    // class
+    const [availableClasses, setAvailableClasses] = useState<ClassRoomSchemaT[]>([])
+    const [availableClassItems, setAvailableClassItems] = useState<multiSelectFormFieldProp[]>([])
+    const [selectedClass, setSelectedClass] = useState<string>("")
 
     // refs
     const allStudentsRef = useRef<StudentSchemaT[]>([])
@@ -42,11 +78,30 @@ export default function FeesRecord() {
 
     // main records objects
     const [allAcademicFeeRecords, setAllAcademicFeeRecords] = useState<AcademicFeesRecordSchemaT[]>([])
-    const [academicFeeRecord, setAcademicFeeRecord] = useState<AcademicFeesRecordSchemaT>()
+    const [academicFeeRecord, setAcademicFeeRecord] = useState<AcademicFeesRecordSchemaT>({
+        id: "",
+        studentId: "",
+        fullname: "",
+        academicTerm: "",
+        academicYear: "",
+        amount: 0,
+        description: "",
+        className: "",
+        classId: ""
+    })
 
     // booleans
     const [studentFetched, setStudentFetched] = useState<boolean>(false)
     const [academicRecordsFetched, setAcademicRecordsFetched] = useState<boolean>(false)
+
+    // search
+    const [studentSearch, setStudentSearch] = useState<string>("")
+    const [feeRecordSearch, setFeeRecordSearch] = useState<string>("")
+
+    useEffect(() => {
+        if (!feeRecordSearch) return
+        setAllAcademicFeeRecords(prev => prev.filter(obj => obj.fullname.includes(feeRecordSearch)))
+    }, [feeRecordSearch])
 
     // all students needed
     useEffect(() => {
@@ -71,11 +126,33 @@ export default function FeesRecord() {
         fetchAllStudents()
     }, [loading])
 
+    // fetching available classes
+    useEffect(() => {
+        const fetchAvailableClasses = async () => {
+            try {
+                const response = await fetch(`/api/classes?query=all`, {
+                    headers: { ...BaseRequestHeaders },
+                })
+                const result = await response.json()
+                if (!response.ok) {
+                    return Promise.reject(response.status)
+                } else {
+                    setAvailableClasses(result.data)
+                    const items = result.data.map(({ id, name }: { id: string, name: string }) => ({ key: id, label: `${name}` }))
+                    setAvailableClassItems(items)
+                }
+            } catch (err: any) {
+            }
+        }
+        fetchAvailableClasses()
+    }, [])
+
+
     // all academic fees record
     useEffect(() => {
         const fetchAllAcademicRecords = async () => {
             try {
-                const response = await fetch(`/api/students?query=all`, {
+                const response = await fetch(`/api/fees-records?query=all`, {
                     headers: { ...BaseRequestHeaders },
                 })
                 const result = await response.json()
@@ -96,54 +173,55 @@ export default function FeesRecord() {
 
 
     const handleOnFormChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
-        setAcademicFeeRecord({ ...academicFeeRecord, [e.target.name]: e.target.value })
+        if (!e) return toast.warning(BaseErrMsg)
+        setAcademicFeeRecord(prev => ({ ...prev, [e.target.name]: e.target.value }))
     }
 
-
-    const handleOpenModal = (action: typeof modalAction, item?: ClassSubjectGroupT) => {
+    const handleOpenModal = (action: typeof modalAction, item?: AcademicFeesRecordSchemaT) => {
         if (!action) return
 
         if (action !== "add") {
             if (!item) return
-            setClassSubjectGroupInfo({ ...item })
-            if (item?.scoreType === "options") {
-                setSubjectCount(item?.subjects?.length ?? 1)
-            }
+            setAcademicFeeRecord({ ...item })
+            // if (item?.scoreType === "options") {
+            //     setSubjectCount(item?.subjects?.length ?? 1)
+            // }
         }
         setModalAction(action)
         onOpen()
     }
 
     const handleOnCloseModal = () => {
-        setClassSubjectGroupInfo({
-            name: "",
-            scoreType: "",
-            subjects: [],
+        setAcademicFeeRecord({
+            id: "",
+            studentId: "",
+            fullname: "",
+            academicTerm: "",
+            academicYear: "",
+            amount: 0,
+            description: "",
+            className: "",
+            classId: ""
         })
         onClose()
-        setSubjectCount(0)
-        setAddToExistingSubjects(false)
-        setSubjectsToRemove([])
     }
 
-
-    const handleSaveNewClassSubjectGroup = async () => {
-        if (classGroupAlreadyExists) {
-            toast.info("Class group already exists")
-            setClassGroupAlreadyExists(false)
+    const handleSaveAcademicFeesRecordItem = async () => {
+        if (!academicFeeRecord?.academicTerm || !academicFeeRecord.academicYear || !academicFeeRecord.fullname || !academicFeeRecord.className || !academicFeeRecord.amount) {
+            toast.info("Please complete all fields")
             return
         }
-        const data = classGroupSubjectFormFieldRef.current
-        const subjects = data.map(({ value }) => (value))
-        const payload = { classSubjectGroupInfo, subjects }
+        // const data = classGroupSubjectFormFieldRef.current
+        // const subjects = data.map(({ value }) => (value))
+        // const payload = { classSubjectGroupInfo, subjects }
 
         handleOnCloseModal()
         const fn = async () => {
             try {
-                const response = await fetch("/api/class-subject-group", {
+                const response = await fetch("/api/fees-record", {
                     method: "POST",
                     headers: { ...BaseRequestHeaders },
-                    body: JSON.stringify(payload)
+                    body: JSON.stringify(academicFeeRecord)
                 })
                 if (!response.ok) {
                     return Promise.reject(response.status)
@@ -157,30 +235,29 @@ export default function FeesRecord() {
         setLoading(true)
         await toast.promise(fn,
             {
-                pending: "Adding new class group subjects",
-                success: "Successfully added new class group subjects",
+                pending: "Saving new academic fee records...",
+                success: "Successfully added new academic fee record",
                 error: BaseErrMsg
             })
         setLoading(false)
     }
 
     const handleUpdateClassSubjectGroup = async () => {
-        if (classGroupAlreadyExists) {
-            toast.info("Class group already exists")
-            setClassGroupAlreadyExists(false)
+        if (!academicFeeRecord?.academicTerm || !academicFeeRecord.academicYear || !academicFeeRecord.fullname || !academicFeeRecord.className || !academicFeeRecord.amount) {
+            toast.info("Please complete all fields")
             return
         }
-        const { name, scoreType, ...editedChanges } = classSubjectGroupInfo
-        const newlyAddedClasses = classGroupSubjectFormFieldRef.current
-        const updateType = addToExistingSubjects ? "new" : "old"
-        const payload = addToExistingSubjects ? newlyAddedClasses.map(({ value }) => value) : editedChanges
+        // const { name, scoreType, ...editedChanges } = classSubjectGroupInfo
+        // const newlyAddedClasses = classGroupSubjectFormFieldRef.current
+        // const updateType = addToExistingSubjects ? "new" : "old"
+        // const payload = addToExistingSubjects ? newlyAddedClasses.map(({ value }) => value) : editedChanges
 
         const fn = async () => {
             try {
-                const response = await fetch(`/api/class-subject-group?query=${classSubjectGroupInfo.id}`, {
+                const response = await fetch(`/api/fees-records?query=${academicFeeRecord.id}`, {
                     method: "PATCH",
                     headers: { ...BaseRequestHeaders },
-                    body: JSON.stringify({ updateType, payload })
+                    body: JSON.stringify({ academicFeeRecord })
                 })
                 if (!response.ok) {
                     return Promise.reject(response.status)
@@ -203,13 +280,17 @@ export default function FeesRecord() {
     }
 
 
-    const handleDeleteClassSubjectGroup = async (deleteType: string) => {
+    const handleDeleteRecord = async () => {
+        if (!academicFeeRecord.id) {
+            toast.warning(BaseErrMsg)
+            return
+        }
         const fn = async () => {
             try {
-                const response = await fetch(`/api/class-subject-group?query=${classSubjectGroupInfo.id}`, {
+                const response = await fetch(`/api/fees-record?query=${academicFeeRecord.id}`, {
                     method: "DELETE",
                     headers: { ...BaseRequestHeaders },
-                    body: JSON.stringify({ deleteType, subjectsToRemove })
+                    body: JSON.stringify({})
                 })
                 if (!response.ok) {
                     return Promise.reject(response.status)
@@ -224,8 +305,8 @@ export default function FeesRecord() {
         setLoading(true)
         await toast.promise(fn,
             {
-                pending: "Deletign class group subject...",
-                success: "Successfully deleted class group subjects",
+                pending: "Deleting academic fee record...",
+                success: "Successfully deleted academic fee record",
                 error: BaseErrMsg
             })
         setLoading(false)
@@ -242,31 +323,48 @@ export default function FeesRecord() {
                     </Button>
                 </div>
 
-                <FeesRecordStatistics data={subjectStats} />
+                <FeesRecordStatistics
+                    data={allAcademicFeeRecords}
+                    currentAcademicTerm={schoolSettings?.schoolSettings.currentTerm ?? ""}
+                    currentAcademicYear={schoolSettings?.schoolSettings.academicYear ?? ""}
+                />
+
+                {!academicFeeRecord ? null :
+                    <div>
+                        <Input
+                            value={feeRecordSearch}
+                            onChange={(e) => setFeeRecordSearch(e.target.value.toLowerCase())}
+                            startContent={<SearchIcon />}
+                            placeholder="Filter records..."
+                            className="w-48 border rounded-lg"
+                            aria-label="Search"
+                        />
+                    </div>
+                }
 
                 <div className="mt-8">
-                    <p className="mt-2 text-muted-foreground">All Academic Feeds Records ({allClassSubjectGroups.length})</p>
+                    <p className="mt-2 text-muted-foreground">All Academic Feeds Records ({allAcademicFeeRecords.length})</p>
                 </div>
 
                 <ul className="mt-6 divide-y divide-border">
-                    {!classSubjectGroupsFetched ?
+                    {!academicRecordsFetched ?
                         <div className="flex flex-row ">
                             <Spinner size="sm" className="text-center" />
-                            <p className="mx-4">Fetching class subject groups...</p>
+                            <p className="mx-4">Fetching academic fees records...</p>
                         </div>
                         :
-                        allClassSubjectGroups.length < 1 ? <p>No academic fees records available</p> :
-                            allClassSubjectGroups.map((item, index) => (
+                        allAcademicFeeRecords.length < 1 ? <p>No academic fees records available</p> :
+                            allAcademicFeeRecords.map((item, index) => (
                                 <li key={index} className="flex items-center gap-4 py-4">
                                     <div className="size-10 shrink-0 rounded-full bg-primary/10 grid place-items-center text-primary font-medium">
-                                        {item.name.at(0)?.toUpperCase()}
+                                        {item.fullname.at(0)?.toUpperCase()}
                                     </div>
                                     <div className="min-w-0 flex-1">
                                         <div className="flex items-center justify-between">
-                                            <p className="truncate font-medium text-foreground">{item.name.toUpperCase()}</p>
+                                            <p className="truncate font-medium text-foreground">{item.fullname.toUpperCase()}</p>
                                             {/* <span className="text-xs text-muted-foreground">{t.studentCount}</span> */}
                                         </div>
-                                        <p className="truncate text-sm text-muted-foreground">Total: {item.subjects?.length}</p>
+                                        <p className="truncate text-sm text-muted-foreground">Total: {item.amount}</p>
                                     </div>
                                     <div className="flex flex-row justify-center items-center">
                                         <Button size="sm" className="color-brand-100" color="primary" onPress={() => handleOpenModal("update", item)}>
@@ -301,14 +399,40 @@ export default function FeesRecord() {
                     {(onClose) => (
                         <>
                             <ModalHeader className="flex flex-col bg-primary text-white">
-                                {modalAction === "add" ? "Add New Subject" : modalAction === "update" || modalAction === "view" ? `Class Group Info - ${classSubjectGroupInfo.name.toUpperCase()}` : `Delete Class Group Info - ${classSubjectGroupInfo.name.toUpperCase()}`}
+                                {modalAction === "add" ? "Add New Record" : modalAction === "update" || modalAction === "view" ? `Record Info - ${academicFeeRecord?.fullname?.toUpperCase()}` : `Delete Record - ${academicFeeRecord?.amount}`}
                             </ModalHeader>
                             <Divider className="mb-2" />
 
                             <ModalBody className="">
                                 {modalAction === "add" || modalAction === "update" ?
                                     <>
-                                        <p className="font-semibold">Student Assigned Class</p>
+                                        <p className="font-semibold">Class</p>
+                                        <div className="mx-4 gap-8 space-y-12">
+                                            <Input
+                                                value={studentSearch}
+                                                onChange={(e) => setStudentSearch(e.target.value.toLowerCase())}
+                                                startContent={<SearchIcon />}
+                                                placeholder="Search students..."
+                                                className="w-48 border rounded-lg"
+                                                aria-label="Search"
+                                            />
+                                            <Select
+                                                name="studentId"
+                                                isRequired
+                                                label="Student"
+                                                labelPlacement="outside"
+                                                placeholder="Select student"
+                                                selectedKeys={[academicFeeRecord?.classId ?? ""]}
+                                                value={academicFeeRecord?.classId}
+                                                onChange={handleOnFormChange}
+                                            >
+                                                {filteredStudents.map((item) => (
+                                                    <SelectItem key={item.id} textValue={`${item.surname} ${item.otherNames}`}>{item.surname} {item.otherNames}</SelectItem>
+                                                ))}
+                                            </Select>
+                                        </div>
+
+                                        <p className="font-semibold">Class</p>
                                         <div className="mx-4 gap-8 space-y-12">
                                             <Select
                                                 name="currentClass"
@@ -316,26 +440,26 @@ export default function FeesRecord() {
                                                 label="Student Class"
                                                 labelPlacement="outside"
                                                 placeholder="Select student class"
-                                                selectedKeys={[studentInfo.currentClass?.id ?? ""]}
-                                                value={studentInfo.currentClass.id}
-                                                onChange={handleStudentInfoChange}
+                                                selectedKeys={[academicFeeRecord?.classId ?? ""]}
+                                                value={academicFeeRecord?.classId}
+                                                onChange={handleOnFormChange}
                                             >
-                                                {availabelClasses.map((item) => (
+                                                {availableClasses.map((item) => (
                                                     <SelectItem key={item.id} textValue={`${item.name}`}>{item.name}</SelectItem>
                                                 ))}
                                             </Select>
                                         </div>
 
-                                        <p className="font-semibold">School Info</p>
+                                        <p className="font-semibold">Academic Term</p>
                                         <div className="flex flex-col mx-4 gap-4 space-y-4 mb-4">
                                             <Select
-                                                name="currentTerm"
-                                                label="Current Term"
+                                                name="academicTerm"
+                                                label="Academic Term"
                                                 className=""
                                                 labelPlacement="outside"
-                                                placeholder="Select current term"
-                                                selectedKeys={new Set([schoolSettings.currentTerm])}
-                                                onChange={handleOnSchoolSettingsFormChange}
+                                                placeholder="Select term"
+                                                selectedKeys={new Set([schoolSettings?.schoolSettings?.currentTerm ?? ""])}
+                                                onChange={handleOnFormChange}
                                             >
                                                 <SelectItem key="1st">1st Term</SelectItem>
                                                 <SelectItem key="2nd">2nd Term</SelectItem>
@@ -348,91 +472,27 @@ export default function FeesRecord() {
                                                 className=""
                                                 labelPlacement="outside"
                                                 placeholder="2025/2026"
-                                                selectedKeys={[schoolSettings.academicYear ?? ""]}
-                                                onChange={handleOnSchoolSettingsFormChange}
+                                                selectedKeys={[schoolSettings?.schoolSettings?.academicYear ?? ""]}
+                                                onChange={handleOnFormChange}
                                             >
-                                                {schoolSettings.academicYearOptions?.map((item) => (
+                                                {(schoolSettings?.schoolSettings.academicYearOptions ? schoolSettings.schoolSettings.academicYearOptions : []).map((item) => (
                                                     <SelectItem key={item}>{item}</SelectItem>
                                                 ))}
                                             </Select>
 
                                             <NumberInput
                                                 isRequired={true}
-                                                label="Attendance"
-                                                placeholder="55"
+                                                label="amount"
+                                                placeholder="200"
                                                 minValue={0}
-                                                value={schoolSettings.attendance ?? 0}
+                                                value={academicFeeRecord.amount ?? 0}
                                                 labelPlacement="outside"
                                                 className="w-full"
-                                                onValueChange={(e) => setSchoolSettings({ ...schoolSettings, attendance: e })}
+                                                onChange={(e) => setAcademicFeeRecord(prev => ({ ...prev, amount: Number(e) ?? 0 }))}
                                             />
 
                                             <Separator />
 
-                                            {/* main option display area */}
-                                            {classSubjectGroupInfo.scoreType !== null ?
-
-                                                addToExistingSubjects ?
-                                                    <>
-                                                        {/* modalAction === "update" ? */}
-                                                        {Array.from({ length: subjectCount }, (_, index) => (
-                                                            <div className="flex flex-row justify-between items-center border shadow-md p-4 rounded-lg mb-4" key={index}>
-                                                                <Input
-                                                                    name={index.toString()}
-                                                                    key={index}
-                                                                    isRequired
-                                                                    label={`Subject ${index + 1}`}
-                                                                    labelPlacement="outside-top"
-                                                                    placeholder="Enter Subject name"
-                                                                    className="w-full"
-                                                                    onChange={onChangeDynamicClassSubjectFormFieldChange}
-                                                                />
-                                                                <Button color="danger" className="cursor-pointer mx-2 mt-8" onPress={() => setSubjectCount(prev => prev - 1)}>Remove</Button>
-                                                            </div>
-                                                        ))}
-                                                    </>
-                                                    :
-                                                    modalAction === "add" ?
-                                                        Array.from({ length: subjectCount }, (_, index) => (
-                                                            <div className="flex flex-row justify-between items-center border shadow-md p-4 rounded-lg mb-4" key={index}>
-                                                                <Input
-                                                                    name={index.toString()}
-                                                                    key={index}
-                                                                    isRequired
-                                                                    label={`Subject ${index + 1}`}
-                                                                    labelPlacement="outside-top"
-                                                                    placeholder="Enter Subject name"
-                                                                    className="w-full"
-                                                                    onChange={onChangeDynamicClassSubjectFormFieldChange}
-                                                                />
-                                                                <Button color="danger" className="cursor-pointer mx-2 mt-8" onPress={() => setSubjectCount(prev => prev - 1)}>Remove</Button>
-                                                            </div>
-                                                        ))
-                                                        :
-                                                        classSubjectGroupInfo.subjects?.map((item, index) => (
-                                                            <div className="flex flex-row justify-between items-center border shadow-md p-4 rounded-lg mb-4" key={index}>
-                                                                <Input
-                                                                    name={item.id}
-                                                                    key={index}
-                                                                    disabled={true}
-                                                                    label={`Subject ${index + 1}`}
-                                                                    labelPlacement="outside-top"
-                                                                    placeholder="Enter Subject name"
-                                                                    className="w-full"
-                                                                    value={item.subjectName}
-                                                                    onChange={onChangeDynamicClassSubjectFormFieldChange}
-                                                                />
-                                                                {/* <Button color="danger" className="cursor-pointer mx-2 mt-8" onPress={() => { removedSubjectsRef.current.push(item.id ?? "") }}>Delete</Button> */}
-                                                            </div>
-                                                        ))
-                                                :
-                                                <div>
-                                                    <p>Number fields show up here</p>
-                                                </div>
-                                            }
-                                            {addToExistingSubjects ? <Button className="cursor-pointer mt-4" onPress={() => setSubjectCount(prev => prev + 1)}>Add new subject</Button> :
-                                                <Button className="cursor-pointer mt-4" onPress={() => handleOnClickAddNewSubjectButton()}>Add new subject</Button>
-                                            }
                                             <Alert color="warning" title="Please save active changes before clicking on new subject" />
                                         </div>
                                     </>
@@ -443,27 +503,28 @@ export default function FeesRecord() {
                                         <div>
                                             <div className="mb-4">
                                                 <div className="flex flex-row justify-between items-center mb-4">
-                                                    <h1 className="">Total: ({classSubjectGroupInfo.subjects?.length})</h1>
-                                                    <h1 className="">Scoring Type: {classSubjectGroupInfo.scoreType}</h1>
+                                                    <h1 className="">Paid Amount: ({academicFeeRecord.amount})</h1>
+                                                    <h1 className="">Academic Year: {academicFeeRecord.academicYear}</h1>
+                                                    <h1 className="">Academic Term: {academicFeeRecord.academicTerm}</h1>
                                                 </div>
-                                                {!classSubjectGroupInfo ? null :
-                                                    <p><b>Score Type</b>: {classSubjectGroupInfo.scoreType === "options" ? getSubjectGroupScoreOptions(classSubjectGroupInfo.name).map((item) => `${item},`) : "Number (%)"}</p>
-                                                }
+                                                {/* {!classSubjectGroupInfo ? null : */}
+                                                {/*     <p><b>Score Type</b>: {classSubjectGroupInfo.scoreType === "options" ? getSubjectGroupScoreOptions(classSubjectGroupInfo.name).map((item) => `${item},`) : "Number (%)"}</p> */}
+                                                {/* } */}
                                             </div>
                                             <Divider />
 
-                                            <p className="mb-4 mt-4">Subjects List ({classSubjectGroupInfo.subjects?.length})</p>
-                                            {classSubjectGroupInfo.subjects?.map((item, index) => (
-                                                <Card key={item.id} className="w-full mb-4">
-                                                    <CardHeader className="flex gap-3">
-                                                        <BookText className="rounded-lg" color="gray" size={40} />
-                                                        <div className="flex flex-col">
-                                                            <p className="text-md">{index + 1}. {capitalize(item.subjectName)}</p>
-                                                        </div>
-                                                    </CardHeader>
-                                                </Card>
-
-                                            ))}
+                                            {/* <p className="mb-4 mt-4">Subjects List ({classSubjectGroupInfo.subjects?.length})</p> */}
+                                            {/* {classSubjectGroupInfo.subjects?.map((item, index) => ( */}
+                                            {/*     <Card key={item.id} className="w-full mb-4"> */}
+                                            {/*         <CardHeader className="flex gap-3"> */}
+                                            {/*             <BookText className="rounded-lg" color="gray" size={40} /> */}
+                                            {/*             <div className="flex flex-col"> */}
+                                            {/*                 <p className="text-md">{index + 1}. {capitalize(item.subjectName)}</p> */}
+                                            {/*             </div> */}
+                                            {/*         </CardHeader> */}
+                                            {/*     </Card> */}
+                                            {/**/}
+                                            {/* ))} */}
                                         </div>
 
                                         : modalAction === "delete" ?
@@ -471,35 +532,15 @@ export default function FeesRecord() {
                                                 <CardHeader className="flex gap-3">
                                                     <BookText className="rounded-lg" color="gray" size={40} />
                                                     <div className="flex flex-col">
-                                                        <p className="text-md">{classSubjectGroupInfo.name.toUpperCase()}</p>
+                                                        <p className="text-md">{academicFeeRecord.fullname.toUpperCase()}</p>
                                                     </div>
                                                 </CardHeader>
                                                 <Divider />
                                                 <CardBody className="gap-4">
-                                                    <h1 className="">Are you sure you want to delete this class subject?</h1>
-                                                    <Alert color="primary" title="You can use the confirm delete all button to delete the entire class group or use the remove buttons to remove single subjects" />
-                                                    <p>Subject List</p>
+                                                    <h1 className="">Are you sure you want to delete this payment record?</h1>
 
-                                                    {classSubjectGroupInfo.subjects?.map((item, index) => (
-                                                        <Card key={item.id} className="w-full mb-4">
-                                                            <CardHeader className="flex gap-3">
-                                                                <BookText className="rounded-lg" color="gray" size={40} />
-                                                                <div className="flex flex-row justify-between items-center">
-                                                                    <p className="text-sm">{index + 1}. {capitalize(item.subjectName)}</p>
-                                                                </div>
-
-                                                                <Button variant="solid" color={subjectsToRemove.includes(item.id ?? "") ? "primary" : "default"}
-                                                                    onPress={() => handleOnSelectClassGroupSubjectsToRemove(item?.id)}
-                                                                >
-                                                                    Remove
-                                                                </Button>
-                                                            </CardHeader>
-                                                        </Card>
-
-                                                    ))}
-
-                                                    <Button className="color-brand-100" color="primary" onPress={() => handleDeleteClassSubjectGroup("selected")}>
-                                                        Delete Selected ({subjectsToRemove.length})
+                                                    <Button className="color-brand-100" color="primary" onPress={() => handleDeleteRecord}>
+                                                        Delete Selected ({academicFeeRecord.fullname})
                                                     </Button>
                                                     {/* <Button className="color-brand-100" color="primary" onPress={() => handleDeleteClassSubjectGroup("all")}> */}
                                                     {/*     <Trash /> */}
@@ -518,7 +559,7 @@ export default function FeesRecord() {
                                         Close
                                     </Button>
                                     {modalAction === "add" ?
-                                        <Button type="submit" color="primary" onPress={handleSaveNewClassSubjectGroup}>
+                                        <Button type="submit" color="primary" onPress={handleSaveAcademicFeesRecordItem}>
                                             Submit
                                         </Button>
                                         :

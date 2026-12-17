@@ -177,6 +177,7 @@ const AcademicFeesRecordSchema = z.object({
     studentId: z.string(),
     fullname: z.string(),
     className: z.string(),
+    classId: z.string(),
     academicYear: z.string(),
     academicTerm: z.string(),
     amount: z.number(),

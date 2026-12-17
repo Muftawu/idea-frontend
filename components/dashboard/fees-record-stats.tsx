@@ -1,7 +1,7 @@
 "use client"
-import { SubjectStatsSchemaT } from "@/lib/schemas"
+import { AcademicFeesRecordSchemaT } from "@/lib/schemas"
 import { ClassGroups } from "@/lib/utils"
-import { Boxes, List, Notebook, Sunrise } from "lucide-react"
+import { BadgeCent, Boxes, ClockArrowDown, List, Notebook, Sunrise } from "lucide-react"
 
 type dataProps = {
     icon: any
@@ -23,17 +23,17 @@ function FeesRecordStatCard({ icon: Icon, title, data }: dataProps) {
     )
 }
 
-export function FeesRecordStatistics({ data }: { data: SubjectStatsSchemaT }) {
+export function FeesRecordStatistics({ data, currentAcademicYear, currentAcademicTerm }: { data: AcademicFeesRecordSchemaT[], currentAcademicYear: string | number, currentAcademicTerm: string | number }) {
     const subjectStats: dataProps[] = [
         {
             title: "All Time Payments",
-            data: ClassGroups.length.toString(),
-            icon: Boxes
+            data: data.reduce((acc, val) => acc + val.amount, 0.0),
+            icon: ClockArrowDown
         },
         {
             title: "Current Term Payments",
-            data: Number(data.subjectsCount).toFixed(0),
-            icon: Notebook
+            data: data.filter(obj => obj.academicTerm === currentAcademicTerm && obj.academicYear === currentAcademicYear).reduce((acc, val) => acc + val.amount, 0.0),
+            icon: BadgeCent
         },
     ]
     return (

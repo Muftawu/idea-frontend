@@ -408,6 +408,10 @@ export default function AcademicReportPage({ params }: { params: Promise<{ slug:
         const studentId = studentInfo.id
         const academicYear = schoolData.schoolSettings.academicYear
         const classname = reportClassType ?? studentInfo.currentClass.name
+
+        // console.log("reportClassType", reportClassType)
+        // console.log("studentInfo.currentClass.name", studentInfo.currentClass.name)
+
         const academicTerm = schoolData.schoolSettings.currentTerm
         const subjectScores = studentScores.map((item) => ({ subject: item.field, score_val: item.value }))
         let payload = {}
@@ -420,6 +424,8 @@ export default function AcademicReportPage({ params }: { params: Promise<{ slug:
         } else {
             payload = { academicTerm, academicYear, studentId, subjectScores, classname, studentConductInfo }
         }
+
+        // console.log("payload", payload)
 
         const submitApiUrl = ClassGroupListOptions.includes(reportGroupType) ? `/api/academic-record-item-option` : `/api/academic-record-item-number`
         const fn = async () => {

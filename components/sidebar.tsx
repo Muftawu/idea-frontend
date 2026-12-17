@@ -39,7 +39,7 @@ const items: Item[] = [
     { href: "/subjects", label: "Subjects", icon: BookOpen },
     { href: "/admin-academic-records", label: "Academic Records", icon: Clipboard },
     { href: "/promotions", label: "Promotions", icon: ShieldPlus },
-    { href: "/fees-records", label: "Fees Records", icon: ArrowLeftRight },
+    // { href: "/fees-records", label: "Fees Records", icon: ArrowLeftRight },
     { href: "/settings", label: "Settings", icon: SettingsIcon },
     { href: "/profile", label: "Profile", icon: UserRound },
 ]
